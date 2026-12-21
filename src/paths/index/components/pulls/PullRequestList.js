@@ -50,11 +50,18 @@ export default class PullRequestList extends LitElement {
             background: var(--pulls-toolbar-color);
             border-radius: 4px;
             display: flex;
-            flex-direction: column;
+            flex-direction: row;
             justify-content: space-between;
             gap: 8px;
             padding: 10px 14px;
             margin-bottom: 6px;
+          }
+
+          :host .pulls-summary {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
           }
 
           :host .pulls-count {
@@ -113,6 +120,8 @@ export default class PullRequestList extends LitElement {
     @property({ type: Array }) selectedPulls = [];
     @property({ type: String }) filteredPull = "";
 
+    _filteredPulls = [];
+
     render(){
         if (this.selectedPath === "") {
             return html``;
@@ -130,6 +139,7 @@ export default class PullRequestList extends LitElement {
 
             return true;
         });
+        this._filteredPulls = pulls;
 
         const total_pulls = this.pulls.length;
         let filtered_pulls = pulls.length
@@ -173,6 +183,7 @@ export default class PullRequestList extends LitElement {
                 })}
 
                 <div class="file-pulls-toolbar">
+                  <div class="pulls-summary">
                     <div class="pulls-path">
                       <span>Current path: </span>
                       <strong>./${this.selectedPath}</strong>
@@ -185,6 +196,11 @@ export default class PullRequestList extends LitElement {
                         ` : ''
                         }
                     </div>
+                  </div>
+                  <div class="pulls-export">
+                      <span>Export:</span>
+                      <a style="cursor: pointer" @click="${this.exportCsv}"><strong>csv</strong></a>
+                  </div>
                 </div>
 
                 ${pulls.map((item) => {
@@ -219,5 +235,34 @@ export default class PullRequestList extends LitElement {
                  })}
             </div>
         `;
+    }
+
+    exportCsv() {
+      const csvEscape = (str) => ("" + str).replaceAll("\"", "\"\"")
+
+      const header = `"id","title","author","url","is_draft","milestone","target_branch","created_at","updated_at","diff_url","patch_url","files"\n`
+
+      let lines = this._filteredPulls.map((item) => {
+          let author = null;
+          if (typeof this.authors[item.authored_by] != "undefined") {
+            author = this.authors[item.authored_by].user;
+            if (!author) {
+              author = null;
+            }
+          }
+
+          let files = item.files.filter((file) => file.type === "file").map((file) => file.path).join(" ")
+
+        return `"${csvEscape(item.public_id)}","${csvEscape(item.title)}","${csvEscape(author)}","${csvEscape(item.url)}","${csvEscape(item.is_draft)}","${csvEscape(item.milestone ? item.milestone.title : null)}","${csvEscape(item.target_branch)}","${csvEscape(item.created_at)}","${csvEscape(item.updated_at)}","${csvEscape(item.diff_url)}","${csvEscape(item.patch_url)}","${csvEscape(files)}"`
+      }).join("\n")
+
+      const blob = new Blob([header + lines], {
+        type: "text/csv",
+      });
+
+      var link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "prs_by_file_export.csv";
+      link.click()
     }
 }
